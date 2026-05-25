@@ -1,256 +1,206 @@
-import { TrendingUp, PiggyBank, ArrowUpRight } from 'lucide-react';
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  AreaChart, Area, Cell,
-} from 'recharts';
+import { useState } from 'react';
+import { Trash2, DollarSign, PiggyBank, TrendingUp, TrendingDown } from 'lucide-react';
 import DashboardCard from '@/components/DashboardCard';
 import ScrollReveal from '@/components/ScrollReveal';
-import AnimatedRing from '@/components/AnimatedRing';
 import AnimatedBar from '@/components/AnimatedBar';
-import NumberCounter from '@/components/NumberCounter';
+import Modal from '@/components/Modal';
+import AddButton from '@/components/AddButton';
+import EmptyState from '@/components/EmptyState';
 import { useDashboardData } from '@/contexts/DashboardDataContext';
-import { spendingCategoryColors } from '@/data/dashboardData';
 
-const sparklineData = Array.from({ length: 30 }, (_, i) => ({
-  day: i + 1,
-  value: 44000 + i * 100 + Math.sin(i * 0.5) * 2000 + Math.random() * 500,
-}));
+const CATEGORIES = ['Food', 'Housing', 'Transport', 'Health', 'Entertainment', 'Clothing', 'Education', 'Other'];
+const COLORS = ['#006D62', '#FF6B5B', '#8DB0A4', '#D4A000', '#7C3AED', '#0891B2'];
 
 export default function FinancePage() {
-  const { data } = useDashboardData();
+  const { data, addTransaction, deleteTransaction, addSavingsGoal, updateSavingsGoal, deleteSavingsGoal } = useDashboardData();
+  const [showTx, setShowTx] = useState(false);
+  const [showGoal, setShowGoal] = useState(false);
+  const [txForm, setTxForm] = useState({ name: '', amount: '', type: 'expense' as 'income' | 'expense', category: 'Other' });
+  const [goalForm, setGoalForm] = useState({ name: '', target: '', color: COLORS[0] });
+  const [updatingGoal, setUpdatingGoal] = useState<string | null>(null);
+  const [updatingAmount, setUpdatingAmount] = useState('');
+
+  const totalIncome = data.transactions.filter(t => t.type === 'income').reduce((a, t) => a + t.amount, 0);
+  const totalExpense = data.transactions.filter(t => t.type === 'expense').reduce((a, t) => a + Math.abs(t.amount), 0);
+  const balance = totalIncome - totalExpense;
 
   return (
     <div className="space-y-6">
-      {/* Top Stats Row */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="flex-[2]">
-          <ScrollReveal>
-            <DashboardCard title="Net Worth" action={<TrendingUp size={16} className="text-[#006D62]" />}>
-              <div className="flex items-baseline gap-3 mt-2 flex-wrap">
-                <span className="text-4xl font-mono text-[#121212] font-bold">
-                  $<NumberCounter end={47320} className="text-4xl font-mono text-[#121212] font-bold" />
-                </span>
-                <span className="text-xs font-medium text-[#006D62] flex items-center gap-0.5">
-                  <ArrowUpRight size={12} /> +8.4% this month
-                </span>
-              </div>
-              {/* Sparkline */}
-              <div className="h-[60px] mt-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={sparklineData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#006D62" stopOpacity={0.2} />
-                        <stop offset="100%" stopColor="#006D62" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <Area type="monotone" dataKey="value" stroke="#006D62" strokeWidth={1.5} fill="url(#sparkGrad)" animationDuration={1500} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex gap-4 sm:gap-6 mt-3 flex-wrap">
-                <div>
-                  <span className="text-xs font-medium tracking-wider uppercase text-[#6B6B6B]">Assets</span>
-                  <p className="text-sm font-mono text-[#121212] mt-0.5">$62,400</p>
+      {/* Balance overview */}
+      {data.transactions.length > 0 && (
+        <ScrollReveal>
+          <div className="grid grid-cols-3 gap-4">
+            {[
+              { label: 'Income', value: totalIncome, color: '#006D62', Icon: TrendingUp },
+              { label: 'Expenses', value: totalExpense, color: '#FF6B5B', Icon: TrendingDown },
+              { label: 'Balance', value: balance, color: balance >= 0 ? '#006D62' : '#FF6B5B', Icon: DollarSign },
+            ].map(s => (
+              <DashboardCard key={s.label}>
+                <div className="flex items-center gap-2 mb-1">
+                  <s.Icon size={14} style={{ color: s.color }} />
+                  <p className="text-xs font-medium tracking-wider uppercase text-[#6B6B6B]">{s.label}</p>
                 </div>
-                <div>
-                  <span className="text-xs font-medium tracking-wider uppercase text-[#6B6B6B]">Liabilities</span>
-                  <p className="text-sm font-mono text-[#121212] mt-0.5">$15,080</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium tracking-wider uppercase text-[#6B6B6B]">Growth</span>
-                  <p className="text-sm font-mono text-[#006D62] mt-0.5">+$3,680</p>
-                </div>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-        <div className="flex-1">
-          <ScrollReveal delay={0.08}>
-            <DashboardCard title="January Budget" subtitle="Spending overview">
-              <div className="space-y-4 py-4">
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-sm text-[#6B6B6B]">$2,840 / $3,500</span>
-                    <span className="text-xs text-[#006D62] font-medium">$660 left</span>
-                  </div>
-                  <AnimatedBar percentage={81} height={12} showLabel={false} />
-                </div>
-                {/* Stacked segments */}
-                <div className="w-full h-3 rounded-full overflow-hidden flex">
-                  <div style={{ width: '35%', backgroundColor: '#006D62' }} />
-                  <div style={{ width: '20%', backgroundColor: '#8DB0A4' }} />
-                  <div style={{ width: '12%', backgroundColor: '#FF6B5B' }} />
-                  <div style={{ width: '8%', backgroundColor: '#D4A000' }} />
-                  <div style={{ width: '25%', backgroundColor: '#F0F0F0' }} />
-                </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                  {[
-                    { label: 'Housing', pct: '35%', color: '#006D62' },
-                    { label: 'Food', pct: '20%', color: '#8DB0A4' },
-                    { label: 'Transport', pct: '12%', color: '#FF6B5B' },
-                    { label: 'Entertainment', pct: '8%', color: '#D4A000' },
-                    { label: 'Savings', pct: '15%', color: '#F0F0F0' },
-                    { label: 'Other', pct: '10%', color: '#6B6B6B' },
-                  ].map(s => (
-                    <div key={s.label} className="flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
-                      <span className="text-xs text-[#6B6B6B]">{s.label} {s.pct}</span>
-                    </div>
-                  ))}
-                </div>
-                <span className="inline-block text-xs font-medium px-2.5 py-1 rounded-full bg-[#E6F2EF] text-[#006D62]">
-                  On Track
-                </span>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-      </div>
-
-      {/* Main Content Row */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="flex-[2]">
-          <ScrollReveal>
-            <DashboardCard title="Spending by Category">
-              <div className="h-[250px] sm:h-[300px] mt-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.spending} layout="vertical" margin={{ top: 0, right: 30, left: 40, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="4 4" stroke="#F0F0F0" horizontal={false} />
-                    <XAxis type="number" tick={{ fontSize: 12, fill: '#6B6B6B' }} axisLine={false} tickLine={false} />
-                    <YAxis dataKey="name" type="category" tick={{ fontSize: 12, fill: '#6B6B6B' }} axisLine={false} tickLine={false} width={90} />
-                    <Tooltip
-                      contentStyle={{ background: '#121212', color: '#fff', borderRadius: 8, border: 'none', padding: '8px 12px', fontSize: 12 }}
-                    />
-                    <Bar dataKey="value" radius={[0, 4, 4, 0]} animationDuration={800} animationBegin={200}>
-                      {data.spending.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={spendingCategoryColors[entry.name] || '#006D62'} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-        <div className="flex-1">
-          <ScrollReveal delay={0.08}>
-            <DashboardCard title="Savings Goals" action={<PiggyBank size={16} className="text-[#006D62]" />}>
-              <div className="space-y-5 py-4">
-                {data.savingsGoals.map((goal, i) => (
-                  <div key={goal.name}>
-                    <div className="flex justify-between mb-1.5">
-                      <span className="text-sm font-medium text-[#121212]">{goal.name}</span>
-                      <span className="text-xs text-[#6B6B6B]">
-                        ${goal.saved.toLocaleString()} / ${goal.target.toLocaleString()}
-                      </span>
-                    </div>
-                    <AnimatedBar
-                      percentage={(goal.saved / goal.target) * 100}
-                      height={8}
-                      color={goal.color}
-                      gradient={false}
-                      delay={i * 200}
-                      showLabel={false}
-                    />
-                  </div>
-                ))}
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-      </div>
-
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
-        {/* Investment Portfolio */}
-        <ScrollReveal delay={0}>
-          <DashboardCard title="Investments">
-            <div className="pt-2 space-y-4">
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-mono text-[#121212] font-bold">$18,400</span>
-                <span className="text-xs text-[#006D62] font-medium">+12.3%</span>
-              </div>
-              <div className="space-y-3">
-                {data.investments.map(inv => (
-                  <div key={inv.name} className="flex items-center justify-between p-2 bg-[#FAFAFA] rounded-lg">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: inv.color }} />
-                      <span className="text-sm text-[#121212]">{inv.name}</span>
-                    </div>
-                    <span className="text-xs font-mono text-[#6B6B6B]">{inv.percent}%</span>
-                  </div>
-                ))}
-              </div>
-              {/* Mini sparklines */}
-              <div className="grid grid-cols-3 gap-2 h-[30px]">
-                {data.investments.map(inv => (
-                  <div key={inv.name} className="h-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={Array.from({ length: 10 }, () => ({ v: Math.random() * 100 }))}>
-                        <Area type="monotone" dataKey="v" stroke={inv.color} strokeWidth={1} fill={`${inv.color}20`} animationDuration={0} />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </DashboardCard>
+                <p className="text-xl font-mono font-bold" style={{ color: s.color }}>
+                  ${s.value.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </p>
+              </DashboardCard>
+            ))}
+          </div>
         </ScrollReveal>
+      )}
 
-        {/* Recent Transactions */}
-        <ScrollReveal delay={0.08}>
-          <DashboardCard title="Recent Transactions">
-            <div className="space-y-3 pt-2">
+      {/* Transactions */}
+      <ScrollReveal>
+        <DashboardCard
+          title="Transactions"
+          action={<AddButton small label="Add" onClick={() => setShowTx(true)} />}
+        >
+          {data.transactions.length === 0 ? (
+            <EmptyState icon={<DollarSign size={28} />} message="No transactions yet" hint="Start logging your income and expenses" />
+          ) : (
+            <div className="space-y-2 pt-2">
               {data.transactions.map(t => (
-                <div key={t.name + t.date} className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-[#121212]">{t.name}</p>
-                    <p className="text-xs text-[#6B6B6B]">{t.date}</p>
+                <div key={t.id} className="flex items-center justify-between group py-1.5">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold ${t.type === 'income' ? 'bg-[#006D62]' : 'bg-[#FF6B5B]'}`}>
+                      {t.type === 'income' ? '+' : '-'}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-[#121212]">{t.name}</p>
+                      <p className="text-[10px] text-[#A0A0A0]">{t.category} · {t.date}</p>
+                    </div>
                   </div>
-                  <span className={`text-sm font-mono font-medium ${t.type === 'income' ? 'text-[#006D62]' : 'text-[#121212]'}`}>
-                    {t.type === 'income' ? '+' : '-'}{Math.abs(t.amount).toLocaleString()}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-sm font-mono font-bold ${t.type === 'income' ? 'text-[#006D62]' : 'text-[#FF6B5B]'}`}>
+                      {t.type === 'income' ? '+' : '-'}${Math.abs(t.amount).toLocaleString()}
+                    </span>
+                    <button onClick={() => deleteTransaction(t.id)} className="opacity-0 group-hover:opacity-100 text-[#D0D0D0] hover:text-[#FF6B5B] transition-all">
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
-          </DashboardCard>
-        </ScrollReveal>
+          )}
+        </DashboardCard>
+      </ScrollReveal>
 
-        {/* Financial Health Score */}
-        <ScrollReveal delay={0.16}>
-          <DashboardCard style={{ background: '#121212' }}>
-            <h3 className="text-base font-medium text-white mb-4">Financial Health</h3>
-            <div className="flex flex-col items-center py-2">
-              <AnimatedRing
-                percentage={78}
-                size={120}
-                color="#FFFFFF"
-                trackColor="rgba(255,255,255,0.15)"
-                centerContent={
-                  <div className="text-center">
-                    <span className="text-3xl font-mono text-white font-bold">78</span>
+      {/* Savings Goals */}
+      <ScrollReveal delay={0.08}>
+        <DashboardCard
+          title="Savings Goals"
+          action={<AddButton small label="Add Goal" onClick={() => setShowGoal(true)} />}
+        >
+          {data.savingsGoals.length === 0 ? (
+            <EmptyState icon={<PiggyBank size={28} />} message="No savings goals yet" hint="Set a goal like an emergency fund, vacation, or laptop" />
+          ) : (
+            <div className="space-y-5 pt-2">
+              {data.savingsGoals.map(goal => (
+                <div key={goal.id} className="group">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-sm font-medium text-[#121212]">{goal.name}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-[#6B6B6B]">${goal.saved.toLocaleString()} / ${goal.target.toLocaleString()}</span>
+                      {updatingGoal === goal.id ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            value={updatingAmount}
+                            onChange={e => setUpdatingAmount(e.target.value)}
+                            className="w-20 border border-[#006D62] rounded px-2 py-0.5 text-xs"
+                            placeholder="Amount saved"
+                            autoFocus
+                          />
+                          <button onClick={() => { updateSavingsGoal(goal.id, Number(updatingAmount)); setUpdatingGoal(null); }} className="text-[#006D62] text-xs font-medium">Save</button>
+                          <button onClick={() => setUpdatingGoal(null)} className="text-[#A0A0A0] text-xs">×</button>
+                        </div>
+                      ) : (
+                        <button onClick={() => { setUpdatingGoal(goal.id); setUpdatingAmount(String(goal.saved)); }}
+                          className="text-[10px] text-[#006D62] hover:underline opacity-0 group-hover:opacity-100">
+                          Update
+                        </button>
+                      )}
+                      <button onClick={() => deleteSavingsGoal(goal.id)} className="opacity-0 group-hover:opacity-100 text-[#D0D0D0] hover:text-[#FF6B5B] transition-all">
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
                   </div>
-                }
-              />
-              <p className="text-sm text-[#8DB0A4] mt-3">Good</p>
-            </div>
-            <div className="grid grid-cols-2 gap-2 mt-4">
-              {[
-                { label: 'Savings Rate', value: '18%' },
-                { label: 'Debt Ratio', value: '24%' },
-                { label: 'Diversification', value: 'Good' },
-                { label: 'Emergency Fund', value: '3mo' },
-              ].map(m => (
-                <div key={m.label} className="bg-white/10 rounded-lg px-3 py-2">
-                  <p className="text-[10px] font-medium tracking-wider uppercase text-white/60">{m.label}</p>
-                  <p className="text-xs font-medium text-white mt-0.5">{m.value}</p>
+                  <AnimatedBar percentage={goal.target > 0 ? (goal.saved / goal.target) * 100 : 0} height={8} color={goal.color} gradient={false} showLabel={false} />
                 </div>
               ))}
             </div>
-          </DashboardCard>
-        </ScrollReveal>
-      </div>
+          )}
+        </DashboardCard>
+      </ScrollReveal>
+
+      {/* Add Transaction Modal */}
+      <Modal open={showTx} onClose={() => setShowTx(false)} title="Add Transaction">
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            {(['expense', 'income'] as const).map(type => (
+              <button key={type} onClick={() => setTxForm(p => ({ ...p, type }))}
+                className={`flex-1 py-2.5 rounded-xl text-sm font-medium border-2 transition-all capitalize ${txForm.type === type ? (type === 'income' ? 'bg-[#E6F2EF] border-[#006D62] text-[#006D62]' : 'bg-[#FFF0EE] border-[#FF6B5B] text-[#FF6B5B]') : 'border-[#F0F0F0] text-[#6B6B6B]'}`}>
+                {type}
+              </button>
+            ))}
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Description</label>
+            <input type="text" placeholder="e.g. Grocery shopping" value={txForm.name} onChange={e => setTxForm(p => ({ ...p, name: e.target.value }))} autoFocus
+              className="w-full border border-[#E0E0E0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#006D62] focus:ring-2 focus:ring-[#006D62]/10" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Amount ($)</label>
+              <input type="number" placeholder="0.00" value={txForm.amount} onChange={e => setTxForm(p => ({ ...p, amount: e.target.value }))}
+                className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#006D62]" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Category</label>
+              <select value={txForm.category} onChange={e => setTxForm(p => ({ ...p, category: e.target.value }))}
+                className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#006D62]">
+                {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+          <button
+            onClick={() => { if (!txForm.name.trim() || !txForm.amount) return; addTransaction(txForm.name.trim(), Number(txForm.amount), txForm.type, txForm.category); setTxForm({ name: '', amount: '', type: 'expense', category: 'Other' }); setShowTx(false); }}
+            disabled={!txForm.name.trim() || !txForm.amount}
+            className="w-full py-3 rounded-xl text-white text-sm font-semibold bg-gradient-to-r from-[#006D62] to-[#4A9A8F] disabled:opacity-50 transition-all">
+            Add Transaction
+          </button>
+        </div>
+      </Modal>
+
+      {/* Add Goal Modal */}
+      <Modal open={showGoal} onClose={() => setShowGoal(false)} title="New Savings Goal">
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Goal Name</label>
+            <input type="text" placeholder="e.g. Emergency Fund, Vacation, Laptop" value={goalForm.name} onChange={e => setGoalForm(p => ({ ...p, name: e.target.value }))} autoFocus
+              className="w-full border border-[#E0E0E0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#006D62] focus:ring-2 focus:ring-[#006D62]/10" />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Target Amount ($)</label>
+            <input type="number" placeholder="1000" value={goalForm.target} onChange={e => setGoalForm(p => ({ ...p, target: e.target.value }))}
+              className="w-full border border-[#E0E0E0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#006D62]" />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Color</label>
+            <div className="flex gap-2">{COLORS.map(c => (
+              <button key={c} onClick={() => setGoalForm(p => ({ ...p, color: c }))}
+                className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${goalForm.color === c ? 'border-[#121212] scale-110' : 'border-transparent'}`}
+                style={{ backgroundColor: c }} />
+            ))}</div>
+          </div>
+          <button
+            onClick={() => { if (!goalForm.name.trim() || !goalForm.target) return; addSavingsGoal(goalForm.name.trim(), Number(goalForm.target), goalForm.color); setGoalForm({ name: '', target: '', color: COLORS[0] }); setShowGoal(false); }}
+            disabled={!goalForm.name.trim() || !goalForm.target}
+            className="w-full py-3 rounded-xl text-white text-sm font-semibold bg-gradient-to-r from-[#006D62] to-[#4A9A8F] disabled:opacity-50 transition-all">
+            Create Goal
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

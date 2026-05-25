@@ -1,261 +1,165 @@
-import { Zap, Clock, Target, CheckSquare, BarChart3, Check } from 'lucide-react';
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  ReferenceLine, Cell,
-} from 'recharts';
+import { useState } from 'react';
+import { Check, Trash2, Clock, CheckSquare } from 'lucide-react';
 import DashboardCard from '@/components/DashboardCard';
 import ScrollReveal from '@/components/ScrollReveal';
 import AnimatedBar from '@/components/AnimatedBar';
-import NumberCounter from '@/components/NumberCounter';
-import { useDashboardData } from '@/contexts/DashboardDataContext';
+import Modal from '@/components/Modal';
+import AddButton from '@/components/AddButton';
+import EmptyState from '@/components/EmptyState';
+import { useDashboardData, type Task } from '@/contexts/DashboardDataContext';
 
-const priorityColors: Record<string, string> = {
-  high: '#FF6B5B',
-  medium: '#D4A000',
-  low: '#8DB0A4',
+const PRIORITY_COLORS: Record<Task['priority'], string> = {
+  high: '#FF6B5B', medium: '#D4A000', low: '#8DB0A4',
 };
 
 export default function TimePage() {
-  const { data, toggleTaskDone } = useDashboardData();
-  const completedTasks = data.todayTasks.filter(t => t.done).length;
-  const taskProgress = (completedTasks / data.todayTasks.length) * 100;
+  const { data, addTask, toggleTask, deleteTask } = useDashboardData();
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({ title: '', priority: 'medium' as Task['priority'], estimate: '30m' });
+
+  const completedTasks = data.tasks.filter(t => t.done).length;
+  const taskProgress = data.tasks.length > 0 ? (completedTasks / data.tasks.length) * 100 : 0;
+
+  const handleAdd = () => {
+    if (!form.title.trim()) return;
+    addTask(form.title.trim(), form.priority, form.estimate);
+    setForm({ title: '', priority: 'medium', estimate: '30m' });
+    setShowAdd(false);
+  };
 
   return (
     <div className="space-y-6">
-      {/* Top Stats Row */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="flex-[2]">
-          <ScrollReveal>
-            <DashboardCard title="Productivity Score" action={<Zap size={16} className="text-[#006D62]" />}>
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-8 py-4">
-                <div>
-                  <span className="text-5xl font-mono text-[#121212] font-bold">
-                    <NumberCounter end={78} className="text-5xl font-mono text-[#121212] font-bold" />
-                  </span>
-                  <span className="text-sm text-[#6B6B6B] ml-1">/100</span>
-                  <p className="text-sm text-[#006D62] font-medium mt-2">Productive Day</p>
-                  <p className="text-xs text-[#6B6B6B] mt-1">+15% vs average</p>
-                </div>
-                <div className="flex-1 grid grid-cols-2 gap-4">
-                  {[
-                    { label: 'Deep Work', pct: '45%', color: '#006D62' },
-                    { label: 'Meetings', pct: '25%', color: '#8DB0A4' },
-                    { label: 'Breaks', pct: '15%', color: '#F0F0F0' },
-                    { label: 'Other', pct: '15%', color: '#D0D0D0' },
-                  ].map(s => (
-                    <div key={s.label} className="flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
-                      <span className="text-xs text-[#6B6B6B]">{s.label} {s.pct}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-        <div className="flex-1">
-          <ScrollReveal delay={0.08}>
-            <DashboardCard title="Today's Hours" action={<Clock size={16} className="text-[#006D62]" />}>
-              <div className="py-4 space-y-4">
-                {/* Stacked bar */}
-                <div className="w-full h-4 rounded-full overflow-hidden flex">
-                  {data.timeSegments.map(s => (
-                    <div
-                      key={s.name}
-                      style={{ width: `${s.percent}%`, backgroundColor: s.color }}
-                      className="h-full"
-                      title={`${s.name}: ${s.hours}h (${s.percent}%)`}
-                    />
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-                  {data.timeSegments.map(s => (
-                    <div key={s.name} className="flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
-                      <span className="text-xs text-[#6B6B6B]">{s.name} {s.hours}h</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-      </div>
-
-      {/* Main Content Row */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        {/* Weekly Schedule Heatmap */}
-        <div className="flex-[2]">
-          <ScrollReveal>
-            <DashboardCard title="Week at a Glance" action={<Clock size={16} className="text-[#006D62]" />}>
-              <div className="pt-4 overflow-x-auto">
-                <div className="grid grid-cols-[auto_repeat(7,1fr)] gap-1 min-w-[400px]">
-                  {/* Header */}
-                  <div />
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => (
-                    <div key={d} className="text-center text-[10px] font-medium tracking-wider uppercase text-[#6B6B6B] pb-1">
-                      {d}
-                    </div>
-                  ))}
-                  {/* Time blocks */}
-                  {['6AM', '8AM', '10AM', '12PM', '2PM', '4PM', '6PM', '8PM'].map((time, ti) => (
-                    <div key={time} className="contents">
-                      <span className="text-[10px] text-[#6B6B6B] pr-1 flex items-center">{time}</span>
-                      {Array.from({ length: 7 }).map((_, di) => {
-                        // Use deterministic values based on position
-                        const seed = (ti * 7 + di) * 2654435761;
-                        const intensity = ((seed >>> 0) % 100) / 100;
-                        let bg = '#F5F5F5';
-                        if (intensity > 0.75) bg = '#006D62';
-                        else if (intensity > 0.5) bg = '#8DB0A4';
-                        else if (intensity > 0.25) bg = '#E6F2EF';
-                        return (
-                          <div
-                            key={di}
-                            className="rounded-sm h-6 transition-all hover:scale-110 cursor-pointer"
-                            style={{ backgroundColor: bg }}
-                            title={`${time} — Activity level: ${Math.round(intensity * 100)}%`}
-                          />
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-
-        {/* Today's Tasks */}
-        <div className="flex-1">
-          <ScrollReveal delay={0.08}>
-            <DashboardCard title="Today's Tasks" action={<CheckSquare size={16} className="text-[#006D62]" />}>
-              <div className="pt-2 space-y-2">
-                {data.todayTasks.map((task, ti) => (
+      {/* Tasks Card */}
+      <ScrollReveal>
+        <DashboardCard
+          title="Today's Tasks"
+          action={<AddButton small label="Add Task" onClick={() => setShowAdd(true)} />}
+        >
+          {data.tasks.length === 0 ? (
+            <EmptyState
+              icon={<CheckSquare size={28} />}
+              message="No tasks yet"
+              hint="Add your first task to start tracking your day"
+            />
+          ) : (
+            <div className="pt-2 space-y-1.5">
+              {data.tasks.map(task => (
+                <div
+                  key={task.id}
+                  className="flex items-center gap-2 group py-1.5 px-2 rounded-lg hover:bg-[#FAFAFA] transition-colors"
+                >
                   <button
-                    key={task.title}
-                    onClick={() => toggleTaskDone(ti)}
-                    className="flex items-start gap-2 py-1.5 w-full text-left hover:bg-[#FAFAFA] rounded-lg px-1 transition-colors"
+                    onClick={() => toggleTask(task.id)}
+                    className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
+                      task.done ? 'bg-[#006D62] border-[#006D62]' : 'border-[#D0D0D0] hover:border-[#006D62]'
+                    }`}
                   >
-                    <div
-                      className={`w-4 h-4 rounded border-2 flex items-center justify-center mt-0.5 flex-shrink-0 transition-colors ${
-                        task.done
-                          ? 'bg-[#006D62] border-[#006D62]'
-                          : 'border-[#D0D0D0]'
-                      }`}
-                    >
-                      {task.done && <Check size={10} className="text-white" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <span className={`text-sm ${task.done ? 'text-[#6B6B6B] line-through' : 'text-[#121212]'}`}>
-                        {task.title}
-                      </span>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span
-                          className="text-[10px] font-medium px-1.5 py-0.5 rounded"
-                          style={{
-                            backgroundColor: `${priorityColors[task.priority]}15`,
-                            color: priorityColors[task.priority],
-                          }}
-                        >
-                          {task.priority}
-                        </span>
-                        <span className="text-[10px] text-[#6B6B6B]">{task.estimate}</span>
-                      </div>
-                    </div>
+                    {task.done && <Check size={10} className="text-white" />}
                   </button>
-                ))}
-                <div className="pt-2">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs text-[#6B6B6B]">{completedTasks}/{data.todayTasks.length} completed</span>
+                  <div className="flex-1 min-w-0">
+                    <span className={`text-sm ${task.done ? 'text-[#A0A0A0] line-through' : 'text-[#121212]'}`}>
+                      {task.title}
+                    </span>
                   </div>
-                  <AnimatedBar percentage={taskProgress} height={6} showLabel={false} />
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="text-[10px] font-medium px-1.5 py-0.5 rounded"
+                      style={{ backgroundColor: `${PRIORITY_COLORS[task.priority]}15`, color: PRIORITY_COLORS[task.priority] }}
+                    >
+                      {task.priority}
+                    </span>
+                    <span className="text-[10px] text-[#A0A0A0]">{task.estimate}</span>
+                    <button
+                      onClick={() => deleteTask(task.id)}
+                      className="opacity-0 group-hover:opacity-100 transition-opacity text-[#D0D0D0] hover:text-[#FF6B5B] p-0.5 ml-1"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 </div>
+              ))}
+              {/* Progress */}
+              <div className="pt-3 border-t border-[#F0F0F0] mt-2">
+                <div className="flex justify-between mb-1.5">
+                  <span className="text-xs text-[#6B6B6B]">{completedTasks}/{data.tasks.length} completed</span>
+                  <span className="text-xs font-medium text-[#006D62]">{Math.round(taskProgress)}%</span>
+                </div>
+                <AnimatedBar percentage={taskProgress} height={6} showLabel={false} />
               </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-      </div>
+            </div>
+          )}
+        </DashboardCard>
+      </ScrollReveal>
 
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
-        {/* Focus Sessions */}
-        <ScrollReveal delay={0}>
-          <DashboardCard title="Focus Sessions" action={<Target size={16} className="text-[#006D62]" />}>
-            <div className="pt-2">
-              <span className="text-sm font-mono text-[#121212]">{data.focusSessions.length} sessions today</span>
-              <div className="flex items-end gap-2 h-[80px] mt-4">
-                {data.focusSessions.map((s, i) => {
-                  const heightPct = (s.duration / 60) * 100;
-                  return (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                      <div
-                        className="w-full bg-[#006D62] rounded-t-md transition-all hover:bg-[#8DB0A4]"
-                        style={{ height: `${heightPct}%` }}
-                      />
-                      <span className="text-[10px] text-[#6B6B6B]">{s.duration}m</span>
-                    </div>
-                  );
-                })}
+      {/* Time Summary */}
+      <ScrollReveal delay={0.08}>
+        <DashboardCard title="Day Summary" action={<Clock size={16} className="text-[#6B6B6B]" />}>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-4">
+            {[
+              { label: 'Total Tasks', value: data.tasks.length },
+              { label: 'Completed', value: completedTasks },
+              { label: 'Remaining', value: data.tasks.length - completedTasks },
+              { label: 'Completion', value: `${Math.round(taskProgress)}%` },
+            ].map(s => (
+              <div key={s.label} className="text-center p-3 bg-[#FAFAFA] rounded-xl">
+                <p className="text-xl font-mono font-bold text-[#121212]">{s.value}</p>
+                <p className="text-[10px] font-medium tracking-wider uppercase text-[#6B6B6B] mt-0.5">{s.label}</p>
               </div>
-              <p className="text-sm text-[#006D62] mt-3 font-medium">
-                {Math.floor(data.focusSessions.reduce((a, b) => a + b.duration, 0) / 60)}h {data.focusSessions.reduce((a, b) => a + b.duration, 0) % 60}m deep work
-              </p>
-            </div>
-          </DashboardCard>
-        </ScrollReveal>
+            ))}
+          </div>
+        </DashboardCard>
+      </ScrollReveal>
 
-        {/* Weekly Productivity */}
-        <ScrollReveal delay={0.08}>
-          <DashboardCard title="Weekly Productivity" action={<BarChart3 size={16} className="text-[#006D62]" />}>
-            <div className="h-[180px] mt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.weeklyProductivity} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="4 4" stroke="#F0F0F0" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#6B6B6B' }} axisLine={false} tickLine={false} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#6B6B6B' }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{ background: '#121212', color: '#fff', borderRadius: 8, border: 'none', padding: '8px 12px', fontSize: 12 }}
-                  />
-                  <ReferenceLine y={72} stroke="#D0D0D0" strokeDasharray="4 4" />
-                  <Bar dataKey="value" radius={[4, 4, 0, 0]} animationDuration={800}>
-                    {data.weeklyProductivity.map((_entry, index) => (
-                      <Cell key={`cell-${index}`} fill={index === 3 ? '#8DB0A4' : '#006D62'} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+      {/* Add Task Modal */}
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add New Task">
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Task Title</label>
+            <input
+              type="text"
+              placeholder="e.g. Complete project proposal"
+              value={form.title}
+              onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+              onKeyDown={e => e.key === 'Enter' && handleAdd()}
+              autoFocus
+              className="w-full border border-[#E0E0E0] rounded-xl px-4 py-3 text-sm text-[#121212] placeholder-[#A0A0A0] outline-none focus:border-[#006D62] focus:ring-2 focus:ring-[#006D62]/10"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Priority</label>
+              <select
+                value={form.priority}
+                onChange={e => setForm(p => ({ ...p, priority: e.target.value as Task['priority'] }))}
+                className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-sm text-[#121212] outline-none focus:border-[#006D62]"
+              >
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
             </div>
-          </DashboardCard>
-        </ScrollReveal>
-
-        {/* Time Audit */}
-        <ScrollReveal delay={0.16}>
-          <DashboardCard title="Time Audit">
-            <div className="pt-2 space-y-4">
-              <span className="text-sm font-mono text-[#121212]">42h this week</span>
-              <div className="space-y-3">
-                {[
-                  { label: 'Productive', hours: 28, pct: 67, color: '#006D62' },
-                  { label: 'Neutral', hours: 8, pct: 19, color: '#8DB0A4' },
-                  { label: 'Distracted', hours: 6, pct: 14, color: '#FF6B5B' },
-                ].map(cat => (
-                  <div key={cat.label}>
-                    <div className="flex justify-between mb-1">
-                      <span className="text-xs text-[#121212]">{cat.label}</span>
-                      <span className="text-xs text-[#6B6B6B]">{cat.hours}h ({cat.pct}%)</span>
-                    </div>
-                    <AnimatedBar percentage={cat.pct} height={8} color={cat.color} gradient={false} showLabel={false} />
-                  </div>
+            <div>
+              <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Estimate</label>
+              <select
+                value={form.estimate}
+                onChange={e => setForm(p => ({ ...p, estimate: e.target.value }))}
+                className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-sm text-[#121212] outline-none focus:border-[#006D62]"
+              >
+                {['15m', '30m', '45m', '1h', '1.5h', '2h', '3h', '4h+'].map(t => (
+                  <option key={t} value={t}>{t}</option>
                 ))}
-              </div>
-              <p className="text-sm text-[#006D62] font-medium pt-2">
-                +8% more productive than last week
-              </p>
+              </select>
             </div>
-          </DashboardCard>
-        </ScrollReveal>
-      </div>
+          </div>
+          <button
+            onClick={handleAdd}
+            disabled={!form.title.trim()}
+            className="w-full py-3 rounded-xl text-white text-sm font-semibold bg-gradient-to-r from-[#006D62] to-[#4A9A8F] disabled:opacity-50 disabled:cursor-not-allowed hover:from-[#005A52] transition-all"
+          >
+            Add Task
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

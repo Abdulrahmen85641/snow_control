@@ -1,264 +1,156 @@
-import { Home, Leaf, Zap, Wrench, BarChart3, Check } from 'lucide-react';
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-} from 'recharts';
+import { useState } from 'react';
+import { Trash2, Home, Leaf, Check } from 'lucide-react';
 import DashboardCard from '@/components/DashboardCard';
 import ScrollReveal from '@/components/ScrollReveal';
-import AnimatedRing from '@/components/AnimatedRing';
 import AnimatedBar from '@/components/AnimatedBar';
-import NumberCounter from '@/components/NumberCounter';
-import { useDashboardData } from '@/contexts/DashboardDataContext';
+import Modal from '@/components/Modal';
+import AddButton from '@/components/AddButton';
+import EmptyState from '@/components/EmptyState';
+import { useDashboardData, type Room } from '@/contexts/DashboardDataContext';
 
-const roomStatusConfig: Record<string, { label: string; bg: string; color: string }> = {
-  clean: { label: 'Clean', bg: '#E6F2EF', color: '#006D62' },
-  attention: { label: 'Needs Attention', bg: '#FFF0EE', color: '#FF6B5B' },
-  progress: { label: 'In Progress', bg: '#FFF8E6', color: '#D4A000' },
-};
+const ROOM_STATUSES: { value: Room['status']; label: string; bg: string; color: string }[] = [
+  { value: 'clean', label: 'Clean', bg: '#E6F2EF', color: '#006D62' },
+  { value: 'attention', label: 'Needs Attention', bg: '#FFF0EE', color: '#FF6B5B' },
+  { value: 'progress', label: 'In Progress', bg: '#FFF8E6', color: '#D4A000' },
+];
 
 export default function EnvironmentPage() {
-  const { data, toggleEcoTask } = useDashboardData();
+  const { data, addRoom, updateRoomStatus, deleteRoom, addEcoTask, toggleEcoTask, deleteEcoTask } = useDashboardData();
+  const [showRoom, setShowRoom] = useState(false);
+  const [showEco, setShowEco] = useState(false);
+  const [roomForm, setRoomForm] = useState('');
+  const [ecoForm, setEcoForm] = useState({ title: '', impact: '1' });
 
   const completedEco = data.ecoTasks.filter(t => t.done).length;
-  const totalLeaves = data.ecoTasks.reduce((a, b) => a + b.impact, 0);
-  const earnedLeaves = data.ecoTasks.filter(t => t.done).reduce((a, b) => a + b.impact, 0);
 
   return (
     <div className="space-y-6">
-      {/* Top Stats Row */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="flex-[2]">
-          <ScrollReveal>
-            <DashboardCard title="Your Spaces" action={<Home size={16} className="text-[#006D62]" />}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4">
-                {data.rooms.map(room => {
-                  const status = roomStatusConfig[room.status];
-                  return (
-                    <div key={room.name} className="flex items-center justify-between p-3 bg-[#FAFAFA] rounded-xl">
-                      <div className="flex items-center gap-2">
-                        <Home size={16} className="text-[#6B6B6B]" />
-                        <span className="text-sm font-medium text-[#121212]">{room.name}</span>
-                      </div>
-                      <span
-                        className="text-[10px] font-medium px-2 py-0.5 rounded-full"
+      {/* Rooms */}
+      <ScrollReveal>
+        <DashboardCard
+          title="Your Spaces"
+          action={<AddButton small label="Add Room" onClick={() => setShowRoom(true)} />}
+        >
+          {data.rooms.length === 0 ? (
+            <EmptyState icon={<Home size={28} />} message="No rooms added yet" hint="Add the rooms in your home to track their cleanliness" />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              {data.rooms.map(room => {
+                const status = ROOM_STATUSES.find(s => s.value === room.status) || ROOM_STATUSES[0];
+                return (
+                  <div key={room.id} className="flex items-center justify-between p-3 bg-[#FAFAFA] rounded-xl group">
+                    <div className="flex items-center gap-2">
+                      <Home size={14} className="text-[#6B6B6B]" />
+                      <span className="text-sm font-medium text-[#121212]">{room.name}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={room.status}
+                        onChange={e => updateRoomStatus(room.id, e.target.value as Room['status'])}
+                        className="text-[10px] font-medium px-2 py-1 rounded-full border-0 outline-none cursor-pointer"
                         style={{ backgroundColor: status.bg, color: status.color }}
                       >
-                        {status.label}
-                      </span>
+                        {ROOM_STATUSES.map(s => (
+                          <option key={s.value} value={s.value}>{s.label}</option>
+                        ))}
+                      </select>
+                      <button onClick={() => deleteRoom(room.id)} className="opacity-0 group-hover:opacity-100 text-[#D0D0D0] hover:text-[#FF6B5B] transition-all">
+                        <Trash2 size={12} />
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-        <div className="flex-1">
-          <ScrollReveal delay={0.08}>
-            <DashboardCard title="Sustainability" action={<Leaf size={16} className="text-[#006D62]" />}>
-              <div className="flex flex-col items-center py-4">
-                <AnimatedRing
-                  percentage={88}
-                  size={140}
-                  color="#006D62"
-                  centerContent={
-                    <div className="text-center">
-                      <span className="text-3xl font-mono text-[#121212] font-bold">88</span>
-                      <span className="text-sm text-[#6B6B6B] block">/100</span>
-                    </div>
-                  }
-                />
-                <p className="text-sm text-[#006D62] font-medium mt-3">Eco-Friendly</p>
-                <p className="text-xs text-[#006D62] mt-1">+12% this month</p>
-                <div className="flex justify-center gap-4 mt-4 flex-wrap">
-                  {[
-                    { label: 'Energy', grade: 'A-', color: '#006D62' },
-                    { label: 'Waste', grade: 'B+', color: '#8DB0A4' },
-                    { label: 'Water', grade: 'A', color: '#006D62' },
-                  ].map(m => (
-                    <div key={m.label} className="flex items-center gap-1">
-                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: m.color }} />
-                      <span className="text-xs text-[#6B6B6B]">{m.label}: {m.grade}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-      </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </DashboardCard>
+      </ScrollReveal>
 
-      {/* Main Content Row */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        {/* Energy Usage */}
-        <div className="flex-[2]">
-          <ScrollReveal>
-            <DashboardCard title="Energy Consumption" action={<Zap size={16} className="text-[#006D62]" />}>
-              <div className="h-[200px] sm:h-[260px] mt-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={data.energy} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="energyGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#006D62" stopOpacity={0.2} />
-                        <stop offset="100%" stopColor="#006D62" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="4 4" stroke="#F0F0F0" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#6B6B6B' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[15, 30]} tick={{ fontSize: 12, fill: '#6B6B6B' }} axisLine={false} tickLine={false} />
-                    <Tooltip
-                      contentStyle={{ background: '#121212', color: '#fff', borderRadius: 8, border: 'none', padding: '8px 12px', fontSize: 12 }}
-                    />
-                    <Area type="monotone" dataKey="value" stroke="#006D62" strokeWidth={2} fill="url(#energyGrad)" animationDuration={1500} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex items-baseline gap-2 mt-2">
-                <span className="text-sm font-mono text-[#121212] font-medium">
-                  {(data.energy.reduce((a, b) => a + b.value, 0) / data.energy.length).toFixed(1)} kWh/day
-                </span>
-                <span className="text-xs text-[#006D62]">-8%</span>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-
-        {/* Eco Tasks */}
-        <div className="flex-1">
-          <ScrollReveal delay={0.08}>
-            <DashboardCard title="Eco Actions" action={<Leaf size={16} className="text-[#006D62]" />}>
-              <div className="space-y-2 pt-2">
-                {data.ecoTasks.map((task, ti) => (
+      {/* Eco Tasks */}
+      <ScrollReveal delay={0.08}>
+        <DashboardCard
+          title="Eco Actions"
+          action={<AddButton small label="Add Action" onClick={() => setShowEco(true)} />}
+        >
+          {data.ecoTasks.length === 0 ? (
+            <EmptyState icon={<Leaf size={28} />} message="No eco tasks yet" hint="Add sustainable actions you want to do — recycling, composting, less plastic, etc." />
+          ) : (
+            <div className="space-y-2 pt-2">
+              {data.ecoTasks.map(task => (
+                <div key={task.id} className="flex items-center gap-2 group py-1.5 px-2 rounded-lg hover:bg-[#FAFAFA] transition-colors">
                   <button
-                    key={task.title}
-                    onClick={() => toggleEcoTask(ti)}
-                    className="flex items-center gap-2 py-1.5 w-full text-left hover:bg-[#FAFAFA] rounded-lg px-1 transition-colors"
+                    onClick={() => toggleEcoTask(task.id)}
+                    className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${task.done ? 'bg-[#006D62] border-[#006D62]' : 'border-[#D0D0D0]'}`}
                   >
-                    <div
-                      className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                        task.done
-                          ? 'bg-[#006D62] border-[#006D62]'
-                          : 'border-[#D0D0D0]'
-                      }`}
-                    >
-                      {task.done && <Check size={10} className="text-white" />}
-                    </div>
-                    <span className={`text-sm flex-1 ${task.done ? 'text-[#6B6B6B] line-through' : 'text-[#121212]'}`}>
-                      {task.title}
-                    </span>
-                    <div className="flex gap-0.5">
-                      {Array.from({ length: task.impact }).map((_, li) => (
-                        <Leaf key={li} size={10} className="text-[#006D62]" fill="#006D62" />
-                      ))}
-                    </div>
+                    {task.done && <Check size={10} className="text-white" />}
                   </button>
-                ))}
-                <div className="pt-2">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs text-[#6B6B6B]">{completedEco}/{data.ecoTasks.length} completed</span>
-                    <span className="text-xs text-[#6B6B6B]">{earnedLeaves}/{totalLeaves} leaves</span>
+                  <span className={`text-sm flex-1 ${task.done ? 'text-[#A0A0A0] line-through' : 'text-[#121212]'}`}>{task.title}</span>
+                  <div className="flex gap-0.5 flex-shrink-0">
+                    {Array.from({ length: task.impact }).map((_, i) => (
+                      <Leaf key={i} size={10} className="text-[#006D62]" fill="#006D62" />
+                    ))}
                   </div>
-                  <AnimatedBar percentage={(completedEco / data.ecoTasks.length) * 100} height={6} showLabel={false} />
+                  <button onClick={() => deleteEcoTask(task.id)} className="opacity-0 group-hover:opacity-100 text-[#D0D0D0] hover:text-[#FF6B5B] transition-all">
+                    <Trash2 size={12} />
+                  </button>
                 </div>
+              ))}
+              <div className="pt-2">
+                <div className="flex justify-between mb-1">
+                  <span className="text-xs text-[#6B6B6B]">{completedEco}/{data.ecoTasks.length} completed</span>
+                </div>
+                <AnimatedBar percentage={data.ecoTasks.length > 0 ? (completedEco / data.ecoTasks.length) * 100 : 0} height={6} showLabel={false} />
               </div>
-            </DashboardCard>
-          </ScrollReveal>
+            </div>
+          )}
+        </DashboardCard>
+      </ScrollReveal>
+
+      {/* Add Room Modal */}
+      <Modal open={showRoom} onClose={() => setShowRoom(false)} title="Add Room">
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Room Name</label>
+            <input type="text" placeholder="e.g. Bedroom, Kitchen, Living Room" value={roomForm} onChange={e => setRoomForm(e.target.value)} autoFocus
+              onKeyDown={e => { if (e.key === 'Enter' && roomForm.trim()) { addRoom(roomForm.trim()); setRoomForm(''); setShowRoom(false); } }}
+              className="w-full border border-[#E0E0E0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#006D62] focus:ring-2 focus:ring-[#006D62]/10" />
+          </div>
+          <button
+            onClick={() => { if (!roomForm.trim()) return; addRoom(roomForm.trim()); setRoomForm(''); setShowRoom(false); }}
+            disabled={!roomForm.trim()}
+            className="w-full py-3 rounded-xl text-white text-sm font-semibold bg-gradient-to-r from-[#006D62] to-[#4A9A8F] disabled:opacity-50 transition-all">
+            Add Room
+          </button>
         </div>
-      </div>
+      </Modal>
 
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
-        {/* Monthly Comparison */}
-        <ScrollReveal delay={0}>
-          <DashboardCard title="vs Last Month" action={<BarChart3 size={16} className="text-[#006D62]" />}>
-            <div className="space-y-4 pt-2">
-              {data.monthlyComparison.map(item => (
-                <div key={item.metric}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-[#121212]">{item.metric}</span>
-                    <span className="text-xs text-[#006D62] font-medium">-{item.percent}%</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-3 bg-[#F0F0F0] rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: '60%', backgroundColor: '#F0F0F0' }}
-                      />
-                    </div>
-                    <div className="flex-1 h-3 bg-[#F0F0F0] rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: '80%', backgroundColor: item.color }}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-between mt-1">
-                    <span className="text-[10px] text-[#6B6B6B]">{item.previous.toLocaleString()}</span>
-                    <span className="text-[10px] text-[#121212] font-medium">{item.current.toLocaleString()}</span>
-                  </div>
-                </div>
+      {/* Add Eco Task Modal */}
+      <Modal open={showEco} onClose={() => setShowEco(false)} title="Add Eco Action">
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Action</label>
+            <input type="text" placeholder="e.g. Use reusable bags, Compost food waste" value={ecoForm.title} onChange={e => setEcoForm(p => ({ ...p, title: e.target.value }))} autoFocus
+              className="w-full border border-[#E0E0E0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#006D62] focus:ring-2 focus:ring-[#006D62]/10" />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Impact (1–5 leaves)</label>
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map(n => (
+                <button key={n} onClick={() => setEcoForm(p => ({ ...p, impact: String(n) }))}
+                  className={`flex-1 py-2 rounded-lg border text-sm transition-all ${ecoForm.impact === String(n) ? 'border-[#006D62] bg-[#E6F2EF] text-[#006D62] font-medium' : 'border-[#E0E0E0] text-[#6B6B6B]'}`}>
+                  {'🌿'.repeat(n)}
+                </button>
               ))}
             </div>
-          </DashboardCard>
-        </ScrollReveal>
-
-        {/* Home Maintenance */}
-        <ScrollReveal delay={0.08}>
-          <DashboardCard title="Maintenance Log" action={<Wrench size={16} className="text-[#6B6B6B]" />}>
-            <div className="space-y-3 pt-2">
-              {data.maintenance.map(item => (
-                <div key={item.name} className="pb-3 border-b border-[#F0F0F0] last:border-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.dotColor }} />
-                    <span className="text-sm font-medium text-[#121212]">{item.name}</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-[10px] text-[#6B6B6B]">
-                    <span>{item.frequency}</span>
-                    <span>Last: {item.lastDone}</span>
-                    <span className={item.status === 'overdue' ? 'text-[#FF6B5B]' : item.status === 'due-soon' ? 'text-[#D4A000]' : 'text-[#006D62]'}>
-                      {item.nextDue}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </DashboardCard>
-        </ScrollReveal>
-
-        {/* Nature Connection - Teal gradient card */}
-        <ScrollReveal delay={0.16}>
-          <DashboardCard
-            style={{ background: 'linear-gradient(90deg, #006D62 0%, #8DB0A4 100%)' }}
-          >
-            <h3 className="text-base font-medium text-white mb-4">Time in Nature</h3>
-            <div className="py-2">
-              <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-mono text-white font-bold">
-                  <NumberCounter end={4.5} decimals={1} className="text-4xl font-mono text-white font-bold" />
-                </span>
-                <span className="text-sm text-white/80">this week</span>
-              </div>
-              <p className="text-sm text-white/90 mt-2">Goal: 5h</p>
-              <div className="w-full h-3 bg-white/20 rounded-full overflow-hidden mt-2">
-                <div className="h-full bg-white rounded-full transition-all duration-1000" style={{ width: '90%' }} />
-              </div>
-              <div className="space-y-1.5 mt-4">
-                {[
-                  { label: 'Park walk', hours: '2h' },
-                  { label: 'Gardening', hours: '1.5h' },
-                  { label: 'Hiking', hours: '1h' },
-                ].map(a => (
-                  <div key={a.label} className="flex justify-between">
-                    <span className="text-xs text-white/80">{a.label}</span>
-                    <span className="text-xs text-white">{a.hours}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="text-sm text-white italic mt-4">
-                One more 30-min walk to hit your goal!
-              </p>
-            </div>
-          </DashboardCard>
-        </ScrollReveal>
-      </div>
+          </div>
+          <button
+            onClick={() => { if (!ecoForm.title.trim()) return; addEcoTask(ecoForm.title.trim(), Number(ecoForm.impact)); setEcoForm({ title: '', impact: '1' }); setShowEco(false); }}
+            disabled={!ecoForm.title.trim()}
+            className="w-full py-3 rounded-xl text-white text-sm font-semibold bg-gradient-to-r from-[#006D62] to-[#4A9A8F] disabled:opacity-50 transition-all">
+            Add Action
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -1,281 +1,224 @@
-import { BookOpen, GraduationCap, Lightbulb, Target, Check } from 'lucide-react';
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-} from 'recharts';
+import { useState } from 'react';
+import { Trash2, BookOpen, GraduationCap, Check } from 'lucide-react';
 import DashboardCard from '@/components/DashboardCard';
 import ScrollReveal from '@/components/ScrollReveal';
-import AnimatedRing from '@/components/AnimatedRing';
 import AnimatedBar from '@/components/AnimatedBar';
-import NumberCounter from '@/components/NumberCounter';
+import Modal from '@/components/Modal';
+import AddButton from '@/components/AddButton';
+import EmptyState from '@/components/EmptyState';
 import { useDashboardData } from '@/contexts/DashboardDataContext';
 
-const statusColors: Record<string, string> = {
-  mastered: '#006D62',
-  'in-progress': '#8DB0A4',
-  locked: '#F0F0F0',
-};
+const COLORS = ['#006D62', '#FF6B5B', '#8DB0A4', '#D4A000', '#7C3AED', '#0891B2'];
 
 export default function LearningPage() {
-  const { data } = useDashboardData();
+  const { data, addCourse, updateCourseProgress, deleteCourse, addBook, updateBookProgress, deleteBook } = useDashboardData();
+  const [showCourse, setShowCourse] = useState(false);
+  const [showBook, setShowBook] = useState(false);
+  const [courseForm, setCourseForm] = useState({ name: '', platform: '', lessons: '', color: COLORS[0] });
+  const [bookForm, setBookForm] = useState({ title: '', author: '', pages: '', color: COLORS[0] });
+  const [editingCourse, setEditingCourse] = useState<{ id: string; value: string } | null>(null);
+  const [editingBook, setEditingBook] = useState<{ id: string; value: string } | null>(null);
+
+  const completedCourses = data.courses.filter(c => c.status === 'completed').length;
+  const completedBooks = data.readingList.filter(b => b.completed).length;
 
   return (
     <div className="space-y-6">
-      {/* Top Stats Row */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="flex-[2]">
-          <ScrollReveal>
-            <DashboardCard title="Study Time" action={<BookOpen size={16} className="text-[#006D62]" />}>
-              <div className="h-[150px] sm:h-[180px] mt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={data.learningHours} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="learnGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#006D62" stopOpacity={0.2} />
-                        <stop offset="100%" stopColor="#006D62" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="4 4" stroke="#F0F0F0" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#6B6B6B' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 6]} tick={{ fontSize: 12, fill: '#6B6B6B' }} axisLine={false} tickLine={false} />
-                    <Tooltip
-                      contentStyle={{ background: '#121212', color: '#fff', borderRadius: 8, border: 'none', padding: '8px 12px', fontSize: 12 }}
-                    />
-                    <Area type="monotone" dataKey="value" stroke="#006D62" strokeWidth={2} fill="url(#learnGrad)" animationDuration={1500} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex items-baseline gap-2 mt-3 flex-wrap">
-                <span className="text-2xl font-mono text-[#121212] font-bold">
-                  <NumberCounter end={data.learningHours.reduce((a, b) => a + b.value, 0)} decimals={1} className="text-2xl font-mono text-[#121212] font-bold" />
-                </span>
-                <span className="text-xs text-[#6B6B6B]">hours this week</span>
-                <span className="text-xs text-[#006D62] ml-auto">+4h vs last week</span>
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-        <div className="flex-1">
-          <ScrollReveal delay={0.08}>
-            <DashboardCard title="Knowledge Score">
-              <div className="flex flex-col items-center py-4">
-                <AnimatedRing
-                  percentage={68}
-                  size={140}
-                  color="#006D62"
-                  centerContent={
-                    <div className="text-center">
-                      <span className="text-3xl font-mono text-[#121212] font-bold">68</span>
-                      <span className="text-sm text-[#6B6B6B] block">/100</span>
+      {/* Courses */}
+      <ScrollReveal>
+        <DashboardCard
+          title="Courses"
+          action={<AddButton small label="Add Course" onClick={() => setShowCourse(true)} />}
+        >
+          {data.courses.length === 0 ? (
+            <EmptyState icon={<GraduationCap size={28} />} message="No courses added yet" hint="Add a course you're taking — Udemy, YouTube, Coursera, etc." />
+          ) : (
+            <div className="space-y-4 pt-2">
+              {data.courses.map(course => {
+                const pct = course.lessonsTotal > 0 ? Math.round((course.lessonsCompleted / course.lessonsTotal) * 100) : 0;
+                return (
+                  <div key={course.id} className="group p-3 bg-[#FAFAFA] rounded-xl">
+                    <div className="flex items-center justify-between mb-2">
+                      <div>
+                        <p className="text-sm font-medium text-[#121212]">{course.name}</p>
+                        <p className="text-[10px] text-[#A0A0A0]">{course.platform}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
+                          course.status === 'completed' ? 'bg-[#E6F2EF] text-[#006D62]' :
+                          course.status === 'in-progress' ? 'bg-[#FFF8E6] text-[#D4A000]' :
+                          'bg-[#F0F0F0] text-[#6B6B6B]'
+                        }`}>
+                          {course.status === 'completed' ? 'Done' : course.status === 'in-progress' ? 'In Progress' : 'Not Started'}
+                        </span>
+                        {editingCourse?.id === course.id ? (
+                          <div className="flex items-center gap-1">
+                            <input type="number" value={editingCourse.value}
+                              onChange={e => setEditingCourse({ id: course.id, value: e.target.value })}
+                              className="w-14 border border-[#006D62] rounded px-1.5 py-0.5 text-xs" placeholder="0" autoFocus />
+                            <button onClick={() => { updateCourseProgress(course.id, Number(editingCourse.value)); setEditingCourse(null); }}
+                              className="text-[#006D62] text-xs font-medium">✓</button>
+                            <button onClick={() => setEditingCourse(null)} className="text-[#A0A0A0] text-xs">✕</button>
+                          </div>
+                        ) : (
+                          <button onClick={() => setEditingCourse({ id: course.id, value: String(course.lessonsCompleted) })}
+                            className="text-[10px] text-[#006D62] hover:underline opacity-0 group-hover:opacity-100">Edit</button>
+                        )}
+                        <button onClick={() => deleteCourse(course.id)} className="opacity-0 group-hover:opacity-100 text-[#D0D0D0] hover:text-[#FF6B5B] transition-all">
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
                     </div>
-                  }
-                />
-                <p className="text-sm text-[#8DB0A4] mt-4">Growing</p>
-              </div>
-              <div className="flex justify-center gap-4 mt-3 flex-wrap">
-                {[
-                  { label: 'Courses', value: 12, color: '#006D62' },
-                  { label: 'Books', value: 8, color: '#8DB0A4' },
-                  { label: 'Skills', value: 6, color: '#FF6B5B' },
-                ].map(m => (
-                  <div key={m.label} className="flex items-center gap-1">
-                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: m.color }} />
-                    <span className="text-xs text-[#6B6B6B]">{m.label}: {m.value}</span>
+                    <AnimatedBar percentage={pct} height={6} color={course.color} gradient={false} showLabel={false} />
+                    <div className="flex justify-between mt-1">
+                      <span className="text-[10px] text-[#A0A0A0]">{course.lessonsCompleted}/{course.lessonsTotal} lessons</span>
+                      <span className="text-[10px] font-medium" style={{ color: course.color }}>{pct}%</span>
+                    </div>
                   </div>
-                ))}
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-      </div>
+                );
+              })}
+              {completedCourses > 0 && (
+                <p className="text-xs text-[#006D62] font-medium pt-1">🎓 {completedCourses} course{completedCourses > 1 ? 's' : ''} completed</p>
+              )}
+            </div>
+          )}
+        </DashboardCard>
+      </ScrollReveal>
 
-      {/* Main Content Row */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        {/* Course Progress */}
-        <div className="flex-[2]">
-          <ScrollReveal>
-            <DashboardCard title="Active Courses" action={<GraduationCap size={16} className="text-[#006D62]" />}>
-              <div className="space-y-4 pt-2">
-                {data.courses.map((course, i) => {
-                  const pct = Math.round((course.lessonsCompleted / course.lessonsTotal) * 100);
-                  return (
-                    <div key={course.name} className="p-3 bg-[#FAFAFA] rounded-xl">
-                      <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                        <div className="flex items-center gap-2">
-                          <BookOpen size={16} style={{ color: course.color }} />
-                          <div>
-                            <p className="text-sm font-medium text-[#121212]">{course.name}</p>
-                            <p className="text-[10px] text-[#6B6B6B]">{course.platform}</p>
-                          </div>
-                        </div>
-                        <span
-                          className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                            course.status === 'completed'
-                              ? 'bg-[#E6F2EF] text-[#006D62]'
-                              : course.status === 'not-started'
-                                ? 'bg-[#F0F0F0] text-[#6B6B6B]'
-                                : 'bg-[#FFF8E6] text-[#D4A000]'
-                          }`}
-                        >
-                          {course.status === 'completed' ? 'Completed' : course.status === 'not-started' ? 'Not Started' : 'In Progress'}
-                        </span>
-                      </div>
-                      <AnimatedBar
-                        percentage={pct}
-                        height={6}
-                        color={course.color}
-                        gradient={false}
-                        delay={i * 150}
-                        showLabel={false}
-                      />
-                      <div className="flex justify-between mt-1">
-                        <span className="text-[10px] text-[#6B6B6B]">
-                          {course.lessonsCompleted}/{course.lessonsTotal} lessons
-                        </span>
-                        <span className="text-[10px] text-[#006D62] font-medium">{pct}%</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-
-        {/* Skill Tree */}
-        <div className="flex-1">
-          <ScrollReveal delay={0.08}>
-            <DashboardCard title="Skill Progression">
-              <div className="pt-4 space-y-6">
-                {['programming', 'design', 'business'].map(branch => {
-                  const nodes = data.skills.filter(n => n.branch === branch);
-                  return (
-                    <div key={branch}>
-                      <p className="text-[10px] font-medium tracking-wider uppercase text-[#6B6B6B] mb-2 capitalize">
-                        {branch}
-                      </p>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {nodes.map((node, ni) => (
-                          <div key={node.name} className="flex items-center">
-                            {ni > 0 && <div className="w-4 h-0.5 bg-[#D0D0D0] mr-1" />}
-                            <div
-                              className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                                node.status === 'locked' ? 'border-2 border-dashed border-[#D0D0D0]' : ''
-                              }`}
-                              style={{ backgroundColor: statusColors[node.status] }}
-                              title={node.name}
-                            >
-                              {node.status !== 'locked' && (
-                                <Check size={10} className="text-white" />
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-2 mt-1">
-                        {nodes.map(node => (
-                          <span key={node.name} className="text-[10px] text-[#6B6B6B] w-6 text-center truncate">
-                            {node.name.split(' ')[0]}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </DashboardCard>
-          </ScrollReveal>
-        </div>
-      </div>
-
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
-        {/* Reading List */}
-        <ScrollReveal delay={0}>
-          <DashboardCard title="Reading List">
+      {/* Reading List */}
+      <ScrollReveal delay={0.08}>
+        <DashboardCard
+          title="Reading List"
+          action={<AddButton small label="Add Book" onClick={() => setShowBook(true)} />}
+        >
+          {data.readingList.length === 0 ? (
+            <EmptyState icon={<BookOpen size={28} />} message="No books added yet" hint="Track books you're reading or want to read" />
+          ) : (
             <div className="space-y-3 pt-2">
               {data.readingList.map(book => (
-                <div key={book.title} className="flex items-start gap-3">
-                  <div className="w-8 h-12 rounded bg-gradient-to-b from-[#006D62] to-[#8DB0A4] flex-shrink-0" />
+                <div key={book.id} className="flex items-start gap-3 group">
+                  <div className="w-8 h-12 rounded flex-shrink-0" style={{ backgroundColor: book.color }} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-[#121212] truncate">{book.title}</p>
-                    <p className="text-xs text-[#6B6B6B]">{book.author}</p>
-                    {book.completed ? (
-                      <span className="text-xs text-[#006D62] font-medium flex items-center gap-1 mt-0.5">
-                        <Check size={10} /> Completed
-                      </span>
-                    ) : (
-                      <>
-                        <div className="mt-1.5">
-                          <div className="w-full h-1.5 bg-[#F0F0F0] rounded-full overflow-hidden">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${(book.pagesRead / book.pagesTotal) * 100}%`,
-                                backgroundColor: book.color,
-                              }}
-                            />
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-[#121212]">{book.title}</p>
+                        <p className="text-xs text-[#A0A0A0]">{book.author}</p>
+                      </div>
+                      <div className="flex items-center gap-1 ml-2 flex-shrink-0">
+                        {book.completed ? (
+                          <span className="text-[10px] text-[#006D62] font-medium flex items-center gap-0.5">
+                            <Check size={10} /> Done
+                          </span>
+                        ) : editingBook?.id === book.id ? (
+                          <div className="flex items-center gap-1">
+                            <input type="number" value={editingBook.value}
+                              onChange={e => setEditingBook({ id: book.id, value: e.target.value })}
+                              className="w-16 border border-[#006D62] rounded px-1.5 py-0.5 text-xs" placeholder="pg" autoFocus />
+                            <button onClick={() => { updateBookProgress(book.id, Number(editingBook.value)); setEditingBook(null); }}
+                              className="text-[#006D62] text-xs font-medium">✓</button>
+                            <button onClick={() => setEditingBook(null)} className="text-[#A0A0A0] text-xs">✕</button>
                           </div>
-                          <span className="text-[10px] text-[#6B6B6B]">{book.pagesRead}/{book.pagesTotal} pgs</span>
+                        ) : (
+                          <button onClick={() => setEditingBook({ id: book.id, value: String(book.pagesRead) })}
+                            className="text-[10px] text-[#006D62] hover:underline opacity-0 group-hover:opacity-100">Update</button>
+                        )}
+                        <button onClick={() => deleteBook(book.id)} className="opacity-0 group-hover:opacity-100 text-[#D0D0D0] hover:text-[#FF6B5B] transition-all ml-1">
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                    {!book.completed && (
+                      <div className="mt-1.5">
+                        <div className="w-full h-1.5 bg-[#F0F0F0] rounded-full overflow-hidden">
+                          <div className="h-full rounded-full" style={{ width: `${book.pagesTotal > 0 ? (book.pagesRead / book.pagesTotal) * 100 : 0}%`, backgroundColor: book.color }} />
                         </div>
-                      </>
+                        <span className="text-[10px] text-[#A0A0A0]">{book.pagesRead}/{book.pagesTotal} pages</span>
+                      </div>
                     )}
                   </div>
                 </div>
               ))}
+              {completedBooks > 0 && (
+                <p className="text-xs text-[#006D62] font-medium pt-1">📚 {completedBooks} book{completedBooks > 1 ? 's' : ''} finished</p>
+              )}
             </div>
-          </DashboardCard>
-        </ScrollReveal>
+          )}
+        </DashboardCard>
+      </ScrollReveal>
 
-        {/* Weekly Learning Goal */}
-        <ScrollReveal delay={0.08}>
-          <DashboardCard title="This Week's Goal" action={<Target size={16} className="text-[#006D62]" />}>
-            <div className="pt-2 space-y-4">
-              <span className="text-2xl font-mono text-[#121212] font-bold">5h study time</span>
-              <AnimatedBar percentage={100} height={12} showLabel={false} />
-              <p className="text-sm text-[#006D62] font-medium">Goal exceeded by 3.5h!</p>
-              <div className="space-y-2 pt-2">
-                {[
-                  { text: 'Complete Python Week 5', done: true },
-                  { text: 'Read 2 chapters of Atomic Habits', done: true },
-                  { text: '30 min Spanish practice daily', done: true },
-                  { text: 'Finish UX Design module 4', done: false },
-                ].map(task => (
-                  <div key={task.text} className="flex items-center gap-2">
-                    <div
-                      className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
-                        task.done ? 'bg-[#006D62] border-[#006D62]' : 'border-[#D0D0D0]'
-                      }`}
-                    >
-                      {task.done && <Check size={10} className="text-white" />}
-                    </div>
-                    <span className={`text-sm ${task.done ? 'text-[#6B6B6B] line-through' : 'text-[#121212]'}`}>
-                      {task.text}
-                    </span>
-                  </div>
-                ))}
-              </div>
+      {/* Add Course Modal */}
+      <Modal open={showCourse} onClose={() => setShowCourse(false)} title="Add Course">
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Course Name</label>
+            <input type="text" placeholder="e.g. Python for Beginners" value={courseForm.name} onChange={e => setCourseForm(p => ({ ...p, name: e.target.value }))} autoFocus
+              className="w-full border border-[#E0E0E0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#006D62] focus:ring-2 focus:ring-[#006D62]/10" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Platform</label>
+              <input type="text" placeholder="Udemy, YouTube..." value={courseForm.platform} onChange={e => setCourseForm(p => ({ ...p, platform: e.target.value }))}
+                className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#006D62]" />
             </div>
-          </DashboardCard>
-        </ScrollReveal>
+            <div>
+              <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Total Lessons</label>
+              <input type="number" placeholder="20" value={courseForm.lessons} onChange={e => setCourseForm(p => ({ ...p, lessons: e.target.value }))}
+                className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#006D62]" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Color</label>
+            <div className="flex gap-2">{COLORS.map(c => (
+              <button key={c} onClick={() => setCourseForm(p => ({ ...p, color: c }))}
+                className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${courseForm.color === c ? 'border-[#121212] scale-110' : 'border-transparent'}`}
+                style={{ backgroundColor: c }} />
+            ))}</div>
+          </div>
+          <button
+            onClick={() => { if (!courseForm.name.trim() || !courseForm.lessons) return; addCourse(courseForm.name.trim(), courseForm.platform || 'Other', Number(courseForm.lessons), courseForm.color); setCourseForm({ name: '', platform: '', lessons: '', color: COLORS[0] }); setShowCourse(false); }}
+            disabled={!courseForm.name.trim() || !courseForm.lessons}
+            className="w-full py-3 rounded-xl text-white text-sm font-semibold bg-gradient-to-r from-[#006D62] to-[#4A9A8F] disabled:opacity-50 transition-all">
+            Add Course
+          </button>
+        </div>
+      </Modal>
 
-        {/* Knowledge Cards */}
-        <ScrollReveal delay={0.16}>
-          <DashboardCard title="Recently Learned" action={<Lightbulb size={16} className="text-[#D4A000]" />}>
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              {data.knowledgeCards.map(card => (
-                <div
-                  key={card.title}
-                  className="p-3 rounded-xl border-t-[3px] bg-[#FAFAFA]"
-                  style={{ borderColor: card.color }}
-                >
-                  <p className="text-[11px] font-medium text-[#121212] mb-0.5">{card.title}</p>
-                  <p className="text-[10px] text-[#6B6B6B]">{card.summary}</p>
-                </div>
-              ))}
+      {/* Add Book Modal */}
+      <Modal open={showBook} onClose={() => setShowBook(false)} title="Add Book">
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Title</label>
+            <input type="text" placeholder="e.g. Atomic Habits" value={bookForm.title} onChange={e => setBookForm(p => ({ ...p, title: e.target.value }))} autoFocus
+              className="w-full border border-[#E0E0E0] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#006D62] focus:ring-2 focus:ring-[#006D62]/10" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Author</label>
+              <input type="text" placeholder="James Clear" value={bookForm.author} onChange={e => setBookForm(p => ({ ...p, author: e.target.value }))}
+                className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#006D62]" />
             </div>
-          </DashboardCard>
-        </ScrollReveal>
-      </div>
+            <div>
+              <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Total Pages</label>
+              <input type="number" placeholder="320" value={bookForm.pages} onChange={e => setBookForm(p => ({ ...p, pages: e.target.value }))}
+                className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#006D62]" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#6B6B6B] mb-1.5">Spine Color</label>
+            <div className="flex gap-2">{COLORS.map(c => (
+              <button key={c} onClick={() => setBookForm(p => ({ ...p, color: c }))}
+                className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${bookForm.color === c ? 'border-[#121212] scale-110' : 'border-transparent'}`}
+                style={{ backgroundColor: c }} />
+            ))}</div>
+          </div>
+          <button
+            onClick={() => { if (!bookForm.title.trim() || !bookForm.pages) return; addBook(bookForm.title.trim(), bookForm.author, Number(bookForm.pages), bookForm.color); setBookForm({ title: '', author: '', pages: '', color: COLORS[0] }); setShowBook(false); }}
+            disabled={!bookForm.title.trim() || !bookForm.pages}
+            className="w-full py-3 rounded-xl text-white text-sm font-semibold bg-gradient-to-r from-[#006D62] to-[#4A9A8F] disabled:opacity-50 transition-all">
+            Add Book
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }
