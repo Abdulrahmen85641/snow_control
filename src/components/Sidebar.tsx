@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, Heart, DollarSign, Target, Clock, Users, BookOpen, Home,
-  ChevronLeft, ChevronRight, LogOut, Menu, X, Settings,
+  ChevronLeft, ChevronRight, LogOut, Menu, X,
 } from 'lucide-react';
 import type { CategoryId } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
