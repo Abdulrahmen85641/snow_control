@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2, Users, Calendar, User } from 'lucide-react';
+import { Trash2, Users, Calendar } from 'lucide-react';
 import DashboardCard from '@/components/DashboardCard';
 import ScrollReveal from '@/components/ScrollReveal';
 import Modal from '@/components/Modal';

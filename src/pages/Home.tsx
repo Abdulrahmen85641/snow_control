@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { Heart, DollarSign, Target, Clock, Users, BookOpen, Home as HomeIcon, Flame, TrendingUp, Inbox } from 'lucide-react';
+import { Heart, DollarSign, Target, Clock, Users, BookOpen, Home as HomeIcon, Flame, Inbox } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import HeroSection from '@/components/HeroSection';
 import DashboardCard from '@/components/DashboardCard';
